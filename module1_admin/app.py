@@ -51,13 +51,17 @@ AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".m4a"}
 # DATABASE CONNECTION
 # ==========================================
 
+
 def get_db_connection():
     return mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password="1205",
-        database="arivu_nest_lms"
+        host=os.environ["DB_HOST"],
+        port=int(os.environ.get("DB_PORT", "4000")),
+        user=os.environ["DB_USER"],
+        password=os.environ["DB_PASSWORD"],
+        database=os.environ.get("DB_NAME", "arivu_nest_lms"),
+        ssl_verify_cert=True
     )
+
 
 
 # ==========================================
