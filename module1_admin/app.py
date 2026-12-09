@@ -53,8 +53,9 @@ AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".m4a"}
 
 
 
+
 def get_db_connection():
-    return mysql.connector.connect(
+    conn = mysql.connector.connect(
         host=os.environ["DB_HOST"],
         port=int(os.environ.get("DB_PORT", "4000")),
         user=os.environ["DB_USER"],
@@ -63,193 +64,64 @@ def get_db_connection():
         ssl_verify_cert=True
     )
 
+    cursor = conn.cursor()
 
-
-
-# ==========================================
-# DATABASE TABLES
-# ==========================================
-
-def create_modules_table(cursor):
+    # Create courses table if missing
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS course_modules (
-            module_id INT AUTO_INCREMENT PRIMARY KEY,
-            course_name VARCHAR(100) NOT NULL,
-            duration VARCHAR(50) NOT NULL,
-            course_format VARCHAR(20) NOT NULL,
-            day_number INT NOT NULL,
-            module_name VARCHAR(150) NOT NULL,
+        CREATE TABLE IF NOT EXISTS courses (
+            course_id INT AUTO_INCREMENT PRIMARY KEY,
+            course_name VARCHAR(255) NOT NULL,
             description TEXT,
+            duration VARCHAR(100),
+            course_format VARCHAR(50),
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
 
-
-def create_module_resources_table(cursor):
-    create_modules_table(cursor)
-
+    # Create students table if missing
     cursor.execute("""
-        CREATE TABLE IF NOT EXISTS module_resources (
-            resource_id INT AUTO_INCREMENT PRIMARY KEY,
-            module_id INT NOT NULL,
-            original_file_name VARCHAR(255) NOT NULL,
-            stored_file_name VARCHAR(255) NOT NULL,
-            uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (module_id)
-                REFERENCES course_modules(module_id)
-                ON DELETE CASCADE
-        )
-    """)
-
-
-def create_video_resources_table(cursor):
-    create_modules_table(cursor)
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS video_resources (
-            resource_id INT AUTO_INCREMENT PRIMARY KEY,
-            module_id INT NOT NULL,
-            original_file_name VARCHAR(255) NOT NULL,
-            stored_file_name VARCHAR(255) NOT NULL,
-            uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (module_id)
-                REFERENCES course_modules(module_id)
-                ON DELETE CASCADE
-        )
-    """)
-
-
-def create_assignment_tables(cursor):
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS assignments (
-            assignment_id INT AUTO_INCREMENT PRIMARY KEY,
-            course_name VARCHAR(100) NOT NULL,
-            duration VARCHAR(50) NOT NULL,
-            course_format VARCHAR(20) NOT NULL,
-            day_number INT NOT NULL,
-            title VARCHAR(200) NOT NULL,
-            description TEXT,
+        CREATE TABLE IF NOT EXISTS students (
+            student_id INT AUTO_INCREMENT PRIMARY KEY,
+            student_name VARCHAR(255) NOT NULL,
+            email VARCHAR(255),
+            phone VARCHAR(20),
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS assignment_questions (
-            question_id INT AUTO_INCREMENT PRIMARY KEY,
-            assignment_id INT NOT NULL,
-            question_text TEXT NOT NULL,
-            audio_file VARCHAR(255),
-            FOREIGN KEY (assignment_id)
-                REFERENCES assignments(assignment_id)
-                ON DELETE CASCADE
+    # Add missing courses columns without deleting existing data
+    cursor.execute("SHOW COLUMNS FROM courses")
+    course_columns = [row[0] for row in cursor.fetchall()]
+
+    if "description" not in course_columns:
+        cursor.execute(
+            "ALTER TABLE courses ADD COLUMN description TEXT"
         )
-    """)
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS question_options (
-            option_id INT AUTO_INCREMENT PRIMARY KEY,
-            question_id INT NOT NULL,
-            option_text VARCHAR(500) NOT NULL,
-            is_correct BOOLEAN DEFAULT FALSE,
-            FOREIGN KEY (question_id)
-                REFERENCES assignment_questions(question_id)
-                ON DELETE CASCADE
+    if "duration" not in course_columns:
+        cursor.execute(
+            "ALTER TABLE courses ADD COLUMN duration VARCHAR(100)"
         )
-    """)
 
-
-def create_assignment_resources_table(cursor):
-    create_assignment_tables(cursor)
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS assignment_resources (
-            resource_id INT AUTO_INCREMENT PRIMARY KEY,
-            assignment_id INT NOT NULL,
-            original_file_name VARCHAR(255) NOT NULL,
-            stored_file_name VARCHAR(255) NOT NULL,
-            uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (assignment_id)
-                REFERENCES assignments(assignment_id)
-                ON DELETE CASCADE
+    if "course_format" not in course_columns:
+        cursor.execute(
+            "ALTER TABLE courses ADD COLUMN course_format VARCHAR(50)"
         )
-    """)
 
+    # Add missing student phone column
+    cursor.execute("SHOW COLUMNS FROM students")
+    student_columns = [row[0] for row in cursor.fetchall()]
 
-# ==========================================
-# HELPER FUNCTIONS
-# ==========================================
+    if "phone" not in student_columns:
+        cursor.execute(
+            "ALTER TABLE students ADD COLUMN phone VARCHAR(20)"
+        )
 
-def get_courses(cursor):
-    cursor.execute("""
-        SELECT DISTINCT course_name
-        FROM courses
-        WHERE course_name IS NOT NULL
-        ORDER BY course_name
-    """)
-    return cursor.fetchall()
+    conn.commit()
+    cursor.close()
 
+    return conn
 
-def save_audio_file(audio_file):
-    if not audio_file or not audio_file.filename:
-        return None
-
-    original_name = secure_filename(audio_file.filename)
-
-    if not original_name.lower().endswith(tuple(AUDIO_EXTENSIONS)):
-        raise ValueError("Audio must be MP3, WAV, OGG or M4A.")
-
-    stored_name = str(uuid.uuid4()) + "_" + original_name
-    audio_file.save(os.path.join(AUDIO_FOLDER, stored_name))
-
-    return stored_name
-
-
-def save_pdf_file(pdf_file, folder):
-    if not pdf_file or not pdf_file.filename:
-        raise ValueError("Please select a PDF file.")
-
-    original_name = secure_filename(pdf_file.filename)
-
-    if not original_name.lower().endswith(".pdf"):
-        raise ValueError("Only PDF files are allowed.")
-
-    stored_name = str(uuid.uuid4()) + "_" + original_name
-    pdf_file.save(os.path.join(folder, stored_name))
-
-    return original_name, stored_name
-
-
-def save_video_file(video_file):
-    if not video_file or not video_file.filename:
-        raise ValueError("Please select a video file.")
-
-    original_name = secure_filename(video_file.filename)
-    extension = os.path.splitext(original_name)[1].lower()
-
-    if extension not in VIDEO_EXTENSIONS:
-        raise ValueError("Only MP4, MOV and WEBM videos are allowed.")
-
-    stored_name = str(uuid.uuid4()) + "_" + original_name
-    video_file.save(os.path.join(VIDEO_FOLDER, stored_name))
-
-    return original_name, stored_name
-
-
-def get_module_choices(cursor):
-    cursor.execute("""
-        SELECT module_id, course_name, duration,
-               course_format, day_number, module_name
-        FROM course_modules
-        ORDER BY course_name, day_number, module_name
-    """)
-    return cursor.fetchall()
-
-
-def delete_stored_file(folder, filename):
-    if filename:
-        path = os.path.join(folder, filename)
-        if os.path.isfile(path):
-            os.remove(path)
 
 
 # ==========================================
