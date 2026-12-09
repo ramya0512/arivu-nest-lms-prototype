@@ -125,6 +125,184 @@ def get_db_connection():
 
 
 # ==========================================
+# DATABASE HELPER FUNCTIONS
+# ==========================================
+
+def create_modules_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS course_modules (
+            module_id INT AUTO_INCREMENT PRIMARY KEY,
+            course_name VARCHAR(255) NOT NULL,
+            duration VARCHAR(100) NOT NULL,
+            course_format VARCHAR(50) NOT NULL,
+            day_number INT NOT NULL,
+            module_name VARCHAR(255) NOT NULL,
+            description TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+
+def create_module_resources_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS module_resources (
+            resource_id INT AUTO_INCREMENT PRIMARY KEY,
+            module_id INT NOT NULL,
+            original_file_name VARCHAR(255) NOT NULL,
+            stored_file_name VARCHAR(255) NOT NULL,
+            uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+
+def create_video_resources_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS video_resources (
+            resource_id INT AUTO_INCREMENT PRIMARY KEY,
+            module_id INT NOT NULL,
+            original_file_name VARCHAR(255) NOT NULL,
+            stored_file_name VARCHAR(255) NOT NULL,
+            uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+
+def create_assignment_resources_table(cursor):
+    # Assignments
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS assignments (
+            assignment_id INT AUTO_INCREMENT PRIMARY KEY,
+            course_name VARCHAR(255) NOT NULL,
+            duration VARCHAR(100) NOT NULL,
+            course_format VARCHAR(50) NOT NULL,
+            day_number INT NOT NULL,
+            title VARCHAR(255) NOT NULL,
+            description TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Assignment questions
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS assignment_questions (
+            question_id INT AUTO_INCREMENT PRIMARY KEY,
+            assignment_id INT NOT NULL,
+            question_text TEXT NOT NULL,
+            audio_file VARCHAR(255),
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    # Question options
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS question_options (
+            option_id INT AUTO_INCREMENT PRIMARY KEY,
+            question_id INT NOT NULL,
+            option_text TEXT NOT NULL,
+            is_correct BOOLEAN DEFAULT FALSE
+        )
+    """)
+
+    # Assignment PDF resources
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS assignment_resources (
+            resource_id INT AUTO_INCREMENT PRIMARY KEY,
+            assignment_id INT NOT NULL,
+            original_file_name VARCHAR(255) NOT NULL,
+            stored_file_name VARCHAR(255) NOT NULL,
+            uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+
+def get_courses(cursor):
+    cursor.execute("""
+        SELECT DISTINCT course_name
+        FROM courses
+        WHERE course_name IS NOT NULL
+        ORDER BY course_name
+    """)
+    return cursor.fetchall()
+
+
+def get_module_choices(cursor):
+    cursor.execute("""
+        SELECT module_id, course_name, duration,
+               course_format, day_number, module_name
+        FROM course_modules
+        ORDER BY course_name, duration, course_format, day_number
+    """)
+    return cursor.fetchall()
+
+
+# ==========================================
+# FILE HELPER FUNCTIONS
+# ==========================================
+
+def save_pdf_file(file, folder):
+    if not file or not file.filename:
+        raise ValueError("Please select a PDF file.")
+
+    original_name = secure_filename(file.filename)
+
+    if not original_name or not original_name.lower().endswith(".pdf"):
+        raise ValueError("Only PDF files are allowed.")
+
+    stored_name = f"{uuid.uuid4().hex}.pdf"
+    os.makedirs(folder, exist_ok=True)
+
+    file.save(os.path.join(folder, stored_name))
+
+    return original_name, stored_name
+
+
+def save_video_file(file):
+    if not file or not file.filename:
+        raise ValueError("Please select a video file.")
+
+    original_name = secure_filename(file.filename)
+    extension = os.path.splitext(original_name)[1].lower()
+
+    if extension not in VIDEO_EXTENSIONS:
+        raise ValueError("Only MP4, MOV and WEBM videos are allowed.")
+
+    stored_name = f"{uuid.uuid4().hex}{extension}"
+
+    os.makedirs(VIDEO_FOLDER, exist_ok=True)
+    file.save(os.path.join(VIDEO_FOLDER, stored_name))
+
+    return original_name, stored_name
+
+
+def save_audio_file(file):
+    if not file or not file.filename:
+        return None
+
+    original_name = secure_filename(file.filename)
+    extension = os.path.splitext(original_name)[1].lower()
+
+    if extension not in AUDIO_EXTENSIONS:
+        raise ValueError("Unsupported audio file format.")
+
+    stored_name = f"{uuid.uuid4().hex}{extension}"
+
+    os.makedirs(AUDIO_FOLDER, exist_ok=True)
+    file.save(os.path.join(AUDIO_FOLDER, stored_name))
+
+    return stored_name
+
+
+def delete_stored_file(folder, filename):
+    if not filename:
+        return
+
+    safe_name = os.path.basename(filename)
+    file_path = os.path.join(folder, safe_name)
+
+    if os.path.isfile(file_path):
+        os.remove(file_path)
+
+# ==========================================
 # DASHBOARD
 # ==========================================
 
@@ -438,9 +616,8 @@ def manage_modules():
     finally:
         if cursor:
             cursor.close()
-        if conn and conn.is_connected():
-            conn.close()
-
+       if conn and conn.is_connected():
+        conn.close()
 
 # ==========================================
 # UPLOAD MODULE PDF
