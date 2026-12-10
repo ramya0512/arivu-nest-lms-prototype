@@ -692,7 +692,8 @@ def upload_module_pdf():
 
         modules = get_module_choices(cursor)
 
-        return render_template_string("""
+     
+return render_template_string("""
         <!DOCTYPE html>
         <html>
         <head>
@@ -707,25 +708,27 @@ def upload_module_pdf():
                 .container {
                     background: white;
                     padding: 25px;
-                    max-width: 650px;
+                    max-width: 600px;
                     margin: auto;
-                    border-radius: 12px;
+                    border-radius: 10px;
                 }
                 input, select, button {
                     display: block;
-                    margin: 12px 0;
+                    margin: 15px 0;
                     padding: 12px;
                     width: 100%;
                     box-sizing: border-box;
                 }
                 button {
-                    background: #6846a5;
+                    background: #4CAF50;
                     color: white;
-                    border: 0;
-                    border-radius: 6px;
+                    border: none;
+                    border-radius: 5px;
                     cursor: pointer;
                 }
-                .message { color: green; }
+                .message {
+                    color: green;
+                }
             </style>
         </head>
         <body>
@@ -734,6 +737,7 @@ def upload_module_pdf():
             <p class="message">{{ message }}</p>
 
             <form method="POST" enctype="multipart/form-data">
+
                 <label>Select Module</label>
 
                 <select name="module_id" required>
@@ -741,24 +745,21 @@ def upload_module_pdf():
 
                     {% for m in modules %}
                     <option value="{{ m['module_id'] }}">
-                        {{ m['course_name'] }} -
-                        {{ m['duration'] }} -
-                        {{ m['course_format'] }} -
-                        Day {{ m['day_number'] }} -
                         {{ m['module_name'] }}
                     </option>
                     {% endfor %}
                 </select>
 
                 <label>Select PDF</label>
-                <input type="file" name="pdf_file"
-                       accept=".pdf,application/pdf" required>
+                <input type="file"
+                       name="pdf_file"
+                       accept=".pdf"
+                       required>
 
                 <button type="submit">Upload PDF</button>
             </form>
 
-            <a href="/study-materials">View Study Materials</a><br><br>
-            <a href="/">Back to Dashboard</a>
+            <a href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
         </div>
         </body>
         </html>
