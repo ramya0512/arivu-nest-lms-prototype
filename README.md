@@ -60,31 +60,6 @@ MySQL is used to store:
 - Student progress
 - Assignment submissions
 
-📂 Project Structure
-
-ArivuNest-LMS/
-│
-├── .gitignore
-├── .env
-│
-└── student_module/
-    ├── app.py
-    ├── db.py
-    │
-    ├── routes/
-    ├── templates/
-    │   └── assignments.html
-    │
-    ├── static/
-    │   ├── css/
-    │   └── js/
-    │
-    ├── uploads/
-    │   ├── assignments/
-    │   └── certificates/
-    │
-    └── database/
-
 ⚙️ Installation and Setup
 
 Step 1: Install Dependencies
