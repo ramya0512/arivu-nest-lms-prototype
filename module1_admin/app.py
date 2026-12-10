@@ -616,8 +616,8 @@ def manage_modules():
     finally:
         if cursor:
             cursor.close()
-       if conn and conn.is_connected():
-        conn.close()
+        if conn and conn.is_connected():
+            conn.close()
 
 # ==========================================
 # UPLOAD MODULE PDF
