@@ -1,6 +1,12 @@
 from flask import Flask, request, redirect, session, render_template_string, url_for, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 from db import get_db_connection
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A4
+from flask import send_file
+from datetime import datetime
+import os
+import uuid
 
 app = Flask(__name__)
 
@@ -152,7 +158,7 @@ def login():
             cursor = connection.cursor(dictionary=True)
 
             cursor.execute("""
-                SELECT student_id, student_name, password_hash
+                SELECT student_id, student_name, password_hash, role
                 FROM students
                 WHERE email = %s
             """, (email,))
@@ -165,6 +171,7 @@ def login():
 
                 session["student_id"] = student["student_id"]
                 session["student_name"] = student["student_name"]
+                session["role"] = student["role"]
 
                 return redirect(url_for("dashboard"))
 
@@ -206,7 +213,8 @@ def dashboard():
 
     if "student_id" not in session:
         return redirect(url_for("login"))
-
+    if session.get("role") != "admin":
+        return "Access Denied! Admin Only.",403
     connection = None
     cursor = None
 
@@ -541,5 +549,736 @@ def submit_assignment(assignment_id):
         return "Assignment Submitted Successfully!"
 
     return "Upload failed!"
+
+@app.route("/admin/assignments")
+def admin_assignments():
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    if session.get("role") != "admin":
+        return "Access Denied!", 403
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT *
+            FROM student_assignment_submissions
+        """)
+
+        submissions = cursor.fetchall()
+
+        return render_template_string("""
+            <h2>Submitted Assignments</h2>
+
+            {% for item in submissions %}
+                <hr>
+
+                <p>Submission ID: {{ item.submission_id }}</p>
+                <p>File: {{ item.file_name }}</p>
+                <p>Status: {{ item.status }}</p>
+
+                <form method="POST"
+                action="{{ url_for('grade_assignment', submission_id=item.submission_id) }}">
+
+                    <label>Marks:</label>
+                    <input type="number" name="marks"
+                    min="0" max="100" required>
+
+                    <br><br>
+
+                    <label>Feedback:</label>
+                    <textarea name="feedback" required></textarea>
+
+                    <br><br>
+
+                    <button type="submit">Submit Marks</button>
+
+                </form>
+
+            {% endfor %}
+        """, submissions=submissions)
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/assignment/<int:submission_id>/grade", methods=["POST"])
+def grade_assignment(submission_id):
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    if session.get("role") != "admin":
+        return "Access Denied! Admin Only.", 403
+
+    marks = request.form.get("marks")
+    feedback = request.form.get("feedback")
+
+    connection = get_db_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            UPDATE student_assignment_submissions
+            SET marks = %s, feedback = %s
+            WHERE submission_id = %s
+        """, (marks, feedback, submission_id))
+
+        connection.commit()
+
+        if cursor.rowcount == 0:
+            return "Submission not found!"
+
+        return "Marks and Feedback Updated Successfully!"
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/admin/create-exam", methods=["GET", "POST"])
+def create_exam():
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    if session.get("role") != "admin":
+        return "Access Denied! Admin Only.", 403
+
+    if request.method == "POST":
+
+        course_name = request.form.get("course_name")
+        exam_title = request.form.get("exam_title")
+        total_marks = request.form.get("total_marks")
+        pass_marks = request.form.get("pass_marks")
+
+        connection = get_db_connection()
+        cursor = connection.cursor()
+
+        try:
+            cursor.execute("""
+                INSERT INTO final_exams
+                (course_name, exam_title, total_marks, pass_marks)
+                VALUES (%s, %s, %s, %s)
+            """, (course_name, exam_title, total_marks, pass_marks))
+
+            connection.commit()
+
+            return "Final Exam Created Successfully!"
+
+        finally:
+            cursor.close()
+            connection.close()
+
+    return render_template_string("""
+        <h2>Create Final Exam</h2>
+
+        <form method="POST">
+
+            <label>Course Name:</label>
+            <input type="text" name="course_name" required>
+
+            <br><br>
+
+            <label>Exam Title:</label>
+            <input type="text" name="exam_title" required>
+
+            <br><br>
+
+            <label>Total Marks:</label>
+            <input type="number" name="total_marks" required>
+
+            <br><br>
+
+            <label>Pass Marks:</label>
+            <input type="number" name="pass_marks" required>
+
+            <br><br>
+
+            <button type="submit">Create Exam</button>
+
+        </form>
+    """)
+@app.route("/admin/add-question", methods=["GET", "POST"])
+def add_exam_question():
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    if session.get("role") != "admin":
+        return "Access Denied! Admin Only.", 403
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        if request.method == "POST":
+
+            exam_id = request.form.get("exam_id")
+            question_text = request.form.get("question_text")
+            marks = request.form.get("marks")
+
+            cursor.execute("""
+                INSERT INTO final_exam_questions
+                (exam_id, question_text, marks)
+                VALUES (%s, %s, %s)
+            """, (exam_id, question_text, marks))
+
+            connection.commit()
+
+            return "Question Added Successfully!"
+
+        cursor.execute("""
+            SELECT exam_id, exam_title
+            FROM final_exams
+        """)
+
+        exams = cursor.fetchall()
+
+        return render_template_string("""
+            <h2>Add Exam Question</h2>
+
+            <form method="POST">
+
+                <label>Select Exam:</label>
+
+                <select name="exam_id" required>
+                    {% for exam in exams %}
+                        <option value="{{ exam.exam_id }}">
+                            {{ exam.exam_title }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <br><br>
+
+                <label>Question:</label>
+                <textarea name="question_text" required></textarea>
+
+                <br><br>
+
+                <label>Marks:</label>
+                <input type="number" name="marks"
+                min="1" required>
+
+                <br><br>
+
+                <button type="submit">Add Question</button>
+
+            </form>
+        """, exams=exams)
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/admin/add-options", methods=["GET", "POST"])
+def add_exam_options():
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    if session.get("role") != "admin":
+        return "Access Denied! Admin Only.", 403
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        if request.method == "POST":
+
+            question_id = request.form.get("question_id")
+            options = [
+                request.form.get("option1"),
+                request.form.get("option2"),
+                request.form.get("option3"),
+                request.form.get("option4")
+            ]
+
+            correct_option = int(request.form.get("correct_option"))
+
+            cursor.executemany("""
+                INSERT INTO final_exam_options
+                (question_id, option_text, is_correct)
+                VALUES (%s, %s, %s)
+            """, [
+                (question_id, option, 1 if index == correct_option else 0)
+                for index, option in enumerate(options, start=1)
+            ])
+
+            connection.commit()
+
+            return "MCQ Options Added Successfully!"
+
+        cursor.execute("""
+            SELECT question_id, question_text
+            FROM final_exam_questions
+        """)
+
+        questions = cursor.fetchall()
+
+        return render_template_string("""
+            <h2>Add MCQ Options</h2>
+
+            <form method="POST">
+
+                <label>Select Question:</label>
+
+                <select name="question_id" required>
+                    {% for question in questions %}
+                        <option value="{{ question.question_id }}">
+                            {{ question.question_text }}
+                        </option>
+                    {% endfor %}
+                </select>
+
+                <br><br>
+
+                <label>Option 1:</label>
+                <input type="text" name="option1" required>
+
+                <br><br>
+
+                <label>Option 2:</label>
+                <input type="text" name="option2" required>
+
+                <br><br>
+
+                <label>Option 3:</label>
+                <input type="text" name="option3" required>
+
+                <br><br>
+
+                <label>Option 4:</label>
+                <input type="text" name="option4" required>
+
+                <br><br>
+
+                <label>Correct Option:</label>
+
+                <select name="correct_option" required>
+                    <option value="1">Option 1</option>
+                    <option value="2">Option 2</option>
+                    <option value="3">Option 3</option>
+                    <option value="4">Option 4</option>
+                </select>
+
+                <br><br>
+
+                <button type="submit">Save Options</button>
+
+            </form>
+        """, questions=questions)
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/student/exams")
+def student_exams():
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT exam_id, course_name, exam_title,
+                   total_marks, pass_marks
+            FROM final_exams
+        """)
+
+        exams = cursor.fetchall()
+
+        return render_template_string("""
+            <h2>Available Final Exams</h2>
+
+            {% if exams %}
+                {% for exam in exams %}
+                    <hr>
+
+                    <h3>{{ exam.exam_title }}</h3>
+
+                    <p>Course: {{ exam.course_name }}</p>
+                    <p>Total Marks: {{ exam.total_marks }}</p>
+                    <p>Pass Marks: {{ exam.pass_marks }}</p>
+
+                    <a href="{{ url_for('view_exam',
+                    exam_id=exam.exam_id) }}">
+                        View Exam
+                    </a>
+                {% endfor %}
+            {% else %}
+                <p>No exams available.</p>
+            {% endif %}
+        """, exams=exams)
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/student/exam/<int:exam_id>")
+def view_exam(exam_id):
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT *
+            FROM final_exams
+            WHERE exam_id = %s
+        """, (exam_id,))
+
+        exam = cursor.fetchone()
+
+        if not exam:
+            return "Exam Not Found!"
+
+        cursor.execute("""
+            SELECT *
+            FROM final_exam_questions
+            WHERE exam_id = %s
+        """, (exam_id,))
+
+        questions = cursor.fetchall()
+
+        for question in questions:
+            cursor.execute("""
+                SELECT option_id, option_text
+                FROM final_exam_options
+                WHERE question_id = %s
+            """, (question["question_id"],))
+
+            question["options"] = cursor.fetchall()
+
+        return render_template_string("""
+            <h2>{{ exam.exam_title }}</h2>
+
+            <p>Total Marks: {{ exam.total_marks }}</p>
+
+            <form method="POST"
+            action="{{ url_for('submit_exam', exam_id=exam.exam_id) }}">
+
+                {% for question in questions %}
+
+                    <hr>
+
+                    <h3>{{ loop.index }}. {{ question.question_text }}</h3>
+
+                    <p>Marks: {{ question.marks }}</p>
+
+                    {% for option in question.options %}
+                        <p>
+                            <label>
+                                <input type="radio"
+                                name="question_{{ question.question_id }}"
+                                value="{{ option.option_id }}">
+
+                                {{ option.option_text }}
+                            </label>
+                        </p>
+                    {% endfor %}
+
+                {% endfor %}
+
+                <button type="submit">Submit Exam</button>
+
+            </form>
+        """, exam=exam, questions=questions)
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/student/exam/<int:exam_id>/submit", methods=["POST"])
+def submit_exam(exam_id):
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT question_id, marks
+            FROM final_exam_questions
+            WHERE exam_id = %s
+        """, (exam_id,))
+
+        questions = cursor.fetchall()
+
+        obtained_marks = 0
+        total_marks = 0
+
+        for question in questions:
+
+            question_id = question["question_id"]
+            selected_option = request.form.get(
+                f"question_{question_id}"
+            )
+
+            total_marks += question["marks"]
+
+            if selected_option:
+                cursor.execute("""
+                    SELECT is_correct
+                    FROM final_exam_options
+                    WHERE option_id = %s
+                    AND question_id = %s
+                """, (selected_option, question_id))
+
+                answer = cursor.fetchone()
+
+                if answer and answer["is_correct"]:
+                    obtained_marks += question["marks"]
+
+        cursor.execute("""
+            SELECT pass_marks
+            FROM final_exams
+            WHERE exam_id = %s
+        """, (exam_id,))
+
+        exam = cursor.fetchone()
+
+        result_status = (
+            "Pass" if obtained_marks >= exam["pass_marks"]
+            else "Fail"
+        )
+
+        cursor.execute("""
+            INSERT INTO student_exam_results
+            (student_id, exam_id, obtained_marks,
+             total_marks, result_status)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            session["student_id"],
+            exam_id,
+            obtained_marks,
+            total_marks,
+            result_status
+        ))
+
+        connection.commit()
+
+        return render_template_string("""
+            <h2>Exam Submitted Successfully!</h2>
+
+            <h3>Your Result</h3>
+
+            <p>Obtained Marks: {{ obtained_marks }}</p>
+            <p>Total Marks: {{ total_marks }}</p>
+            <h3>Result: {{ result_status }}</h3>
+        """,
+        obtained_marks=obtained_marks,
+        total_marks=total_marks,
+        result_status=result_status)
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/student/results")
+def student_results():
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        cursor.execute("""
+            SELECT
+                student_exam_results.exam_id,
+                final_exams.exam_title,
+                student_exam_results.obtained_marks,
+                student_exam_results.total_marks,
+                student_exam_results.result_status,
+                student_exam_results.attempted_at
+            FROM student_exam_results
+            JOIN final_exams
+            ON student_exam_results.exam_id = final_exams.exam_id
+            WHERE student_exam_results.student_id = %s
+            ORDER BY student_exam_results.attempted_at DESC
+        """, (session["student_id"],))
+
+        results = cursor.fetchall()
+
+        return render_template_string("""
+            <h2>My Exam Results</h2>
+
+            {% if results %}
+
+                <table border="1" cellpadding="10">
+
+                    <tr>
+                        <th>Exam Name</th>
+                        <th>Obtained Marks</th>
+                        <th>Total Marks</th>
+                        <th>Result</th>
+                        <th>Attempted At</th>
+                    </tr>
+
+                    {% for result in results %}
+
+                    <tr>
+                        <td>{{ result.exam_title }}</td>
+                        <td>{{ result.obtained_marks }}</td>
+                        <td>{{ result.total_marks }}</td>
+                        <td>{{ result.result_status }}</td>
+                        <td>{{ result.attempted_at }}</td>
+                    </tr>
+
+                    {% endfor %}
+
+                </table>
+
+            {% else %}
+
+                <p>No exam results available.</p>
+
+            {% endif %}
+        """, results=results)
+
+    finally:
+        cursor.close()
+        connection.close()
+@app.route("/student/certificate/<int:exam_id>")
+def generate_certificate(exam_id):
+
+    if "student_id" not in session:
+        return redirect(url_for("login"))
+
+    connection = get_db_connection()
+    cursor = connection.cursor(dictionary=True)
+
+    try:
+        student_id = session["student_id"]
+
+        cursor.execute("""
+            SELECT r.result_status, e.course_name,
+                   s.student_name
+            FROM student_exam_results r
+            JOIN final_exams e ON r.exam_id = e.exam_id
+            JOIN students s ON r.student_id = s.student_id
+            WHERE r.exam_id = %s
+            AND r.student_id = %s
+            ORDER BY r.attempted_at DESC
+            LIMIT 1
+        """, (exam_id, student_id))
+
+        result = cursor.fetchone()
+
+        if not result:
+            return "Exam Result Not Found!"
+
+        if result["result_status"] != "Pass":
+            return "Certificate is available only for students who pass!"
+
+        course_name = result["course_name"]
+
+        cursor.execute("""
+            SELECT certificate_number, certificate_path
+            FROM student_certificates
+            WHERE student_id = %s AND course_name = %s
+        """, (student_id, course_name))
+
+        existing = cursor.fetchone()
+
+        if existing and os.path.exists(existing["certificate_path"]):
+            return send_file(
+                existing["certificate_path"],
+                as_attachment=True
+            )
+
+        certificate_number = (
+            "AN-" + uuid.uuid4().hex[:10].upper()
+        )
+
+        certificate_folder = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            "uploads",
+            "certificates"
+        )
+
+        os.makedirs(certificate_folder, exist_ok=True)
+
+        file_path = os.path.join(
+            certificate_folder,
+            certificate_number + ".pdf"
+        )
+
+        pdf = canvas.Canvas(file_path, pagesize=A4)
+
+        width, height = A4
+
+        pdf.setTitle("Arivu Nest Certificate")
+
+        pdf.setFont("Helvetica-Bold", 25)
+        pdf.drawCentredString(
+            width / 2, height - 150, "ARIVU NEST"
+        )
+
+        pdf.setFont("Helvetica-Bold", 22)
+        pdf.drawCentredString(
+            width / 2, height - 220, "CERTIFICATE OF COMPLETION"
+        )
+
+        pdf.setFont("Helvetica", 16)
+        pdf.drawCentredString(
+            width / 2, height - 290, "This certificate is proudly presented to"
+        )
+
+        pdf.setFont("Helvetica-Bold", 24)
+        pdf.drawCentredString(
+            width / 2, height - 350, result["student_name"]
+        )
+
+        pdf.setFont("Helvetica", 16)
+        pdf.drawCentredString(
+            width / 2, height - 410, "For successfully completing"
+        )
+
+        pdf.setFont("Helvetica-Bold", 20)
+        pdf.drawCentredString(
+            width / 2, height - 450, course_name
+        )
+
+        pdf.setFont("Helvetica", 12)
+        pdf.drawCentredString(
+            width / 2, height - 520,
+            "Certificate No: " + certificate_number
+        )
+
+        pdf.drawCentredString(
+            width / 2, height - 550,
+            "Issue Date: " + datetime.now().strftime("%d-%m-%Y")
+        )
+
+        pdf.save()
+
+        cursor.execute("""
+            INSERT INTO student_certificates
+            (student_id, course_name, certificate_number,
+             certificate_path, issued_at)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (
+            student_id,
+            course_name,
+            certificate_number,
+            file_path,
+            datetime.now().date()
+        ))
+
+        connection.commit()
+
+        return send_file(file_path, as_attachment=True)
+
+    finally:
+        cursor.close()
+        connection.close()
 if __name__ == "__main__":
     app.run(debug=True)
+
