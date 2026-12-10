@@ -51,11 +51,8 @@ AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".m4a"}
 # DATABASE CONNECTION
 # ==========================================
 
-
-
-
 def get_db_connection():
-    conn = mysql.connector.connect(
+    return mysql.connector.connect(
         host=os.environ["DB_HOST"],
         port=int(os.environ.get("DB_PORT", "4000")),
         user=os.environ["DB_USER"],
@@ -64,9 +61,12 @@ def get_db_connection():
         ssl_verify_cert=True
     )
 
-    cursor = conn.cursor()
 
-    # Create courses table if missing
+# ==========================================
+# DATABASE TABLE CREATION
+# ==========================================
+
+def create_base_tables(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS courses (
             course_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -78,7 +78,6 @@ def get_db_connection():
         )
     """)
 
-    # Create students table if missing
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS students (
             student_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -89,7 +88,6 @@ def get_db_connection():
         )
     """)
 
-    # Add missing courses columns without deleting existing data
     cursor.execute("SHOW COLUMNS FROM courses")
     course_columns = [row[0] for row in cursor.fetchall()]
 
@@ -108,7 +106,6 @@ def get_db_connection():
             "ALTER TABLE courses ADD COLUMN course_format VARCHAR(50)"
         )
 
-    # Add missing student phone column
     cursor.execute("SHOW COLUMNS FROM students")
     student_columns = [row[0] for row in cursor.fetchall()]
 
@@ -117,16 +114,23 @@ def get_db_connection():
             "ALTER TABLE students ADD COLUMN phone VARCHAR(20)"
         )
 
-    conn.commit()
-    cursor.close()
 
+def get_db_connection_initialized():
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    try:
+        create_base_tables(cursor)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        cursor.close()
+        conn.close()
+        raise
+
+    cursor.close()
     return conn
 
-
-
-# ==========================================
-# DATABASE HELPER FUNCTIONS
-# ==========================================
 
 def create_modules_table(cursor):
     cursor.execute("""
@@ -168,7 +172,6 @@ def create_video_resources_table(cursor):
 
 
 def create_assignment_resources_table(cursor):
-    # Assignments
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS assignments (
             assignment_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -182,7 +185,6 @@ def create_assignment_resources_table(cursor):
         )
     """)
 
-    # Assignment questions
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS assignment_questions (
             question_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -193,7 +195,6 @@ def create_assignment_resources_table(cursor):
         )
     """)
 
-    # Question options
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS question_options (
             option_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -203,7 +204,6 @@ def create_assignment_resources_table(cursor):
         )
     """)
 
-    # Assignment PDF resources
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS assignment_resources (
             resource_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -214,6 +214,10 @@ def create_assignment_resources_table(cursor):
         )
     """)
 
+
+# ==========================================
+# DATABASE HELPERS
+# ==========================================
 
 def get_courses(cursor):
     cursor.execute("""
@@ -226,17 +230,33 @@ def get_courses(cursor):
 
 
 def get_module_choices(cursor):
+    create_modules_table(cursor)
+
     cursor.execute("""
-        SELECT module_id, course_name, duration,
-               course_format, day_number, module_name
+        SELECT
+            module_id,
+            course_name,
+            duration,
+            course_format,
+            day_number,
+            module_name
         FROM course_modules
         ORDER BY course_name, duration, course_format, day_number
     """)
+
     return cursor.fetchall()
 
 
+def validate_assignment_day(duration, day_number):
+    return (
+        duration in DURATIONS
+        and day_number.isdigit()
+        and 1 <= int(day_number) <= DURATION_DAYS[duration]
+    )
+
+
 # ==========================================
-# FILE HELPER FUNCTIONS
+# FILE HELPERS
 # ==========================================
 
 def save_pdf_file(file, folder):
@@ -249,8 +269,8 @@ def save_pdf_file(file, folder):
         raise ValueError("Only PDF files are allowed.")
 
     stored_name = f"{uuid.uuid4().hex}.pdf"
-    os.makedirs(folder, exist_ok=True)
 
+    os.makedirs(folder, exist_ok=True)
     file.save(os.path.join(folder, stored_name))
 
     return original_name, stored_name
@@ -302,6 +322,7 @@ def delete_stored_file(folder, filename):
     if os.path.isfile(file_path):
         os.remove(file_path)
 
+
 # ==========================================
 # DASHBOARD
 # ==========================================
@@ -312,7 +333,7 @@ def dashboard():
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
         create_modules_table(cursor)
@@ -368,20 +389,18 @@ def dashboard():
                         day = int(module["day_number"])
                         modules_by_day.setdefault(day, []).append(module)
 
-                    total_days = DURATION_DAYS[duration]
+                    total_days = max(
+                        DURATION_DAYS[duration],
+                        max(modules_by_day.keys(), default=0)
+                    )
 
-                    if modules_by_day:
-                        total_days = max(
-                            total_days, max(modules_by_day.keys())
-                        )
-
-                    days = []
-
-                    for day_number in range(1, total_days + 1):
-                        days.append({
-                            "day_number": day_number,
-                            "modules": modules_by_day.get(day_number, [])
-                        })
+                    days = [
+                        {
+                            "day_number": day,
+                            "modules": modules_by_day.get(day, [])
+                        }
+                        for day in range(1, total_days + 1)
+                    ]
 
                     format_list.append({
                         "format": course_format,
@@ -398,12 +417,12 @@ def dashboard():
                 "durations": duration_list
             })
 
-        total_courses = len(courses)
-
         cursor.execute("""
             SELECT COUNT(*) AS total_students FROM students
         """)
         total_students = cursor.fetchone()["total_students"]
+
+        total_courses = len(courses)
 
         return render_template(
             "dashboard.html",
@@ -440,26 +459,29 @@ def create_course():
         cursor = None
 
         try:
-            conn = get_db_connection()
+            conn = get_db_connection_initialized()
             cursor = conn.cursor(dictionary=True)
 
             cursor.execute("SELECT course_name FROM courses")
             existing_courses = cursor.fetchall()
 
             for row in existing_courses:
-                if (row["course_name"] or "").strip().casefold() == course_name.casefold():
+                if (
+                    (row["course_name"] or "").strip().casefold()
+                    == course_name.casefold()
+                ):
                     return """
                         <h2>This course already exists!</h2>
                         <a href="/">Go to Dashboard</a>
                     """
-
-            insert_cursor = conn.cursor()
 
             values = [
                 (course_name, description, duration, course_format)
                 for duration in DURATIONS
                 for course_format in FORMATS
             ]
+
+            insert_cursor = conn.cursor()
 
             insert_cursor.executemany("""
                 INSERT INTO courses
@@ -504,7 +526,7 @@ def add_student():
         cursor = None
 
         try:
-            conn = get_db_connection()
+            conn = get_db_connection_initialized()
             cursor = conn.cursor()
 
             cursor.execute("""
@@ -535,7 +557,7 @@ def add_student():
 
 
 # ==========================================
-# DAYS / MODULES CREATION
+# MANAGE MODULES
 # ==========================================
 
 @app.route("/manage-modules", methods=["GET", "POST"])
@@ -545,7 +567,7 @@ def manage_modules():
     message = ""
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
         create_modules_table(cursor)
@@ -567,7 +589,10 @@ def manage_modules():
             ]):
                 message = "Please fill all required fields."
 
-            elif duration not in DURATIONS or course_format not in FORMATS:
+            elif (
+                duration not in DURATIONS
+                or course_format not in FORMATS
+            ):
                 message = "Invalid duration or learning mode."
 
             elif (
@@ -616,12 +641,10 @@ def manage_modules():
     finally:
         if cursor:
             cursor.close()
+
         if conn and conn.is_connected():
-<<<<<<< HEAD
-            conn.close()
-=======
-        conn.close()
->>>>>>> f3a8b27 (Updated app.py features)
+            conn.close()     
+
 
 # ==========================================
 # UPLOAD MODULE PDF
@@ -634,9 +657,11 @@ def upload_module_pdf():
     message = ""
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
+        # IMPORTANT: Create the module table before loading dropdown.
+        create_modules_table(cursor)
         create_module_resources_table(cursor)
         conn.commit()
 
@@ -676,35 +701,66 @@ def upload_module_pdf():
         <html>
         <head>
             <title>Upload Module PDF</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
             <style>
-                body {font-family:Arial;background:#f4f4f9;padding:30px}
-                .container {background:white;padding:25px;max-width:650px;margin:auto;border-radius:12px}
-                input,select,button {display:block;margin:12px 0;padding:12px;width:100%;box-sizing:border-box}
-                button {background:#6846a5;color:white;border:0;border-radius:6px;cursor:pointer}
-                .message {color:green}
+                body {
+                    font-family: Arial;
+                    background: #f4f4f9;
+                    padding: 30px;
+                }
+                .container {
+                    background: white;
+                    padding: 25px;
+                    max-width: 650px;
+                    margin: auto;
+                    border-radius: 12px;
+                }
+                input, select, button {
+                    display: block;
+                    margin: 12px 0;
+                    padding: 12px;
+                    width: 100%;
+                    box-sizing: border-box;
+                }
+                button {
+                    background: #6846a5;
+                    color: white;
+                    border: 0;
+                    border-radius: 6px;
+                    cursor: pointer;
+                }
+                .message { color: green; }
             </style>
         </head>
         <body>
         <div class="container">
             <h2>Upload Module PDF</h2>
             <p class="message">{{ message }}</p>
+
             <form method="POST" enctype="multipart/form-data">
                 <label>Select Module</label>
+
                 <select name="module_id" required>
                     <option value="">Choose Module</option>
+
                     {% for m in modules %}
-                    <option value="{{ m.module_id }}">
-                        {{ m.course_name }} - {{ m.duration }} -
-                        {{ m.course_format }} - Day {{ m.day_number }} -
-                        {{ m.module_name }}
+                    <option value="{{ m['module_id'] }}">
+                        {{ m['course_name'] }} -
+                        {{ m['duration'] }} -
+                        {{ m['course_format'] }} -
+                        Day {{ m['day_number'] }} -
+                        {{ m['module_name'] }}
                     </option>
                     {% endfor %}
                 </select>
+
                 <label>Select PDF</label>
                 <input type="file" name="pdf_file"
                        accept=".pdf,application/pdf" required>
+
                 <button type="submit">Upload PDF</button>
             </form>
+
             <a href="/study-materials">View Study Materials</a><br><br>
             <a href="/">Back to Dashboard</a>
         </div>
@@ -735,9 +791,11 @@ def upload_module_video():
     message = ""
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
+        # IMPORTANT: Create the module table before loading dropdown.
+        create_modules_table(cursor)
         create_video_resources_table(cursor)
         conn.commit()
 
@@ -757,7 +815,9 @@ def upload_module_video():
                 if not module:
                     message = "Selected module was not found."
                 else:
-                    original_name, stored_name = save_video_file(video_file)
+                    original_name, stored_name = save_video_file(
+                        video_file
+                    )
 
                     cursor.execute("""
                         INSERT INTO video_resources
@@ -775,36 +835,68 @@ def upload_module_video():
         <html>
         <head>
             <title>Upload Module Video</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1">
             <style>
-                body {font-family:Arial;background:#f4f4f9;padding:30px}
-                .container {background:white;padding:25px;max-width:650px;margin:auto;border-radius:12px}
-                input,select,button {display:block;margin:12px 0;padding:12px;width:100%;box-sizing:border-box}
-                button {background:#6846a5;color:white;border:0;border-radius:6px;cursor:pointer}
-                .message {color:green}
+                body {
+                    font-family: Arial;
+                    background: #f4f4f9;
+                    padding: 30px;
+                }
+                .container {
+                    background: white;
+                    padding: 25px;
+                    max-width: 650px;
+                    margin: auto;
+                    border-radius: 12px;
+                }
+                input, select, button {
+                    display: block;
+                    margin: 12px 0;
+                    padding: 12px;
+                    width: 100%;
+                    box-sizing: border-box;
+                }
+                button {
+                    background: #6846a5;
+                    color: white;
+                    border: 0;
+                    border-radius: 6px;
+                    cursor: pointer;
+                }
+                .message { color: green; }
             </style>
         </head>
         <body>
         <div class="container">
             <h2>Upload Module Video</h2>
             <p class="message">{{ message }}</p>
+
             <form method="POST" enctype="multipart/form-data">
                 <label>Select Module</label>
+
                 <select name="module_id" required>
                     <option value="">Choose Module</option>
+
                     {% for m in modules %}
-                    <option value="{{ m.module_id }}">
-                        {{ m.course_name }} - {{ m.duration }} -
-                        {{ m.course_format }} - Day {{ m.day_number }} -
-                        {{ m.module_name }}
+                    <option value="{{ m['module_id'] }}">
+                        {{ m['course_name'] }} -
+                        {{ m['duration'] }} -
+                        {{ m['course_format'] }} -
+                        Day {{ m['day_number'] }} -
+                        {{ m['module_name'] }}
                     </option>
                     {% endfor %}
                 </select>
+
                 <label>Select Video (MP4, MOV, WEBM)</label>
+
                 <input type="file" name="video_file"
                        accept=".mp4,.mov,.webm,video/mp4,video/quicktime,video/webm"
                        required>
+
                 <button type="submit">Upload Video</button>
             </form>
+
             <a href="/study-materials">View Study Materials</a><br><br>
             <a href="/">Back to Dashboard</a>
         </div>
@@ -834,9 +926,10 @@ def view_study_materials():
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
+        create_modules_table(cursor)
         create_module_resources_table(cursor)
         create_video_resources_table(cursor)
         conn.commit()
@@ -894,8 +987,9 @@ def view_module_pdf(resource_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
+
         create_module_resources_table(cursor)
 
         cursor.execute("""
@@ -929,8 +1023,9 @@ def download_module_pdf(resource_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
+
         create_module_resources_table(cursor)
 
         cursor.execute("""
@@ -970,8 +1065,9 @@ def play_module_video(resource_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
+
         create_video_resources_table(cursor)
 
         cursor.execute("""
@@ -1006,8 +1102,9 @@ def download_module_video(resource_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
+
         create_video_resources_table(cursor)
 
         cursor.execute("""
@@ -1048,7 +1145,7 @@ def create_assignment():
     message = ""
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
         create_modules_table(cursor)
@@ -1073,14 +1170,12 @@ def create_assignment():
             elif duration not in DURATIONS or course_format not in FORMATS:
                 message = "Please select a valid duration and format."
 
-            elif (
-                not day_number.isdigit()
-                or int(day_number) < 1
-                or int(day_number) > DURATION_DAYS[duration]
-            ):
+            elif not validate_assignment_day(duration, day_number):
                 message = "Please enter a valid day number."
 
-            elif not question_texts or not any(q.strip() for q in question_texts):
+            elif not question_texts or not any(
+                q.strip() for q in question_texts
+            ):
                 message = "Please add at least one question."
 
             else:
@@ -1107,7 +1202,9 @@ def create_assignment():
                         f"correct_{index}", ""
                     )
 
-                    if len(options) != 4 or not all(o.strip() for o in options):
+                    if len(options) != 4 or not all(
+                        o.strip() for o in options
+                    ):
                         raise ValueError(
                             f"Question {index + 1}: enter all 4 options."
                         )
@@ -1152,12 +1249,40 @@ def create_assignment():
         <head>
             <title>Create Assignment</title>
             <style>
-                body {font-family:Arial;margin:30px;background:#f5f6fa}
-                .container {background:white;padding:25px;max-width:750px;margin:auto;border-radius:10px}
-                input,select,textarea {width:100%;padding:10px;margin:8px 0 15px;box-sizing:border-box}
-                .question {border:1px solid #ccc;padding:15px;margin:18px 0;border-radius:8px}
-                button {padding:12px 20px;margin:8px 4px;cursor:pointer;border:0;border-radius:6px;background:#6846a5;color:white}
-                .message {color:green}
+                body {
+                    font-family: Arial;
+                    margin: 30px;
+                    background: #f5f6fa;
+                }
+                .container {
+                    background: white;
+                    padding: 25px;
+                    max-width: 750px;
+                    margin: auto;
+                    border-radius: 10px;
+                }
+                input, select, textarea {
+                    width: 100%;
+                    padding: 10px;
+                    margin: 8px 0 15px;
+                    box-sizing: border-box;
+                }
+                .question {
+                    border: 1px solid #ccc;
+                    padding: 15px;
+                    margin: 18px 0;
+                    border-radius: 8px;
+                }
+                button {
+                    padding: 12px 20px;
+                    margin: 8px 4px;
+                    cursor: pointer;
+                    border: 0;
+                    border-radius: 6px;
+                    background: #6846a5;
+                    color: white;
+                }
+                .message { color: green; }
             </style>
         </head>
         <body>
@@ -1170,7 +1295,9 @@ def create_assignment():
                 <select name="course_name" required>
                     <option value="">Select Course</option>
                     {% for c in courses %}
-                    <option value="{{ c.course_name }}">{{ c.course_name }}</option>
+                    <option value="{{ c.course_name }}">
+                        {{ c.course_name }}
+                    </option>
                     {% endfor %}
                 </select>
 
@@ -1201,7 +1328,10 @@ def create_assignment():
                 <h3>Questions</h3>
                 <div id="questions"></div>
 
-                <button type="button" onclick="addQuestion()">+ Add Question</button>
+                <button type="button" onclick="addQuestion()">
+                    + Add Question
+                </button>
+
                 <button type="submit">Create Assignment</button>
             </form>
 
@@ -1283,7 +1413,7 @@ def upload_assignment_pdf():
     message = ""
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
         create_assignment_resources_table(cursor)
@@ -1331,12 +1461,39 @@ def upload_assignment_pdf():
         <head>
             <title>Upload Assignment PDF</title>
             <style>
-                body {font-family:Arial;background:#f4f4f9;padding:30px}
-                .container {background:white;padding:25px;max-width:650px;margin:auto;border-radius:12px}
-                label {display:block;margin-top:18px;font-weight:bold}
-                select,input {width:100%;padding:12px;margin-top:8px;box-sizing:border-box}
-                button {margin-top:20px;padding:12px 25px;background:#6846a5;color:white;border:0;border-radius:6px;cursor:pointer}
-                .success {color:green}
+                body {
+                    font-family: Arial;
+                    background: #f4f4f9;
+                    padding: 30px;
+                }
+                .container {
+                    background: white;
+                    padding: 25px;
+                    max-width: 650px;
+                    margin: auto;
+                    border-radius: 12px;
+                }
+                label {
+                    display: block;
+                    margin-top: 18px;
+                    font-weight: bold;
+                }
+                select, input {
+                    width: 100%;
+                    padding: 12px;
+                    margin-top: 8px;
+                    box-sizing: border-box;
+                }
+                button {
+                    margin-top: 20px;
+                    padding: 12px 25px;
+                    background: #6846a5;
+                    color: white;
+                    border: 0;
+                    border-radius: 6px;
+                    cursor: pointer;
+                }
+                .success { color: green; }
             </style>
         </head>
         <body>
@@ -1350,7 +1507,8 @@ def upload_assignment_pdf():
                     <option value="">Choose Assignment</option>
                     {% for a in assignments %}
                     <option value="{{ a.assignment_id }}">
-                        {{ a.course_name }} - {{ a.title }} - Day {{ a.day_number }}
+                        {{ a.course_name }} - {{ a.title }} -
+                        Day {{ a.day_number }}
                     </option>
                     {% endfor %}
                 </select>
@@ -1391,8 +1549,9 @@ def view_assignment_pdf(resource_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
+
         create_assignment_resources_table(cursor)
 
         cursor.execute("""
@@ -1426,8 +1585,9 @@ def download_assignment_pdf(resource_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
+
         create_assignment_resources_table(cursor)
 
         cursor.execute("""
@@ -1458,7 +1618,7 @@ def download_assignment_pdf(resource_id):
 
 
 # ==========================================
-# VIEW ASSIGNMENTS - ASSIGNMENT MANAGEMENT
+# VIEW ASSIGNMENTS
 # ==========================================
 
 @app.route("/assignments")
@@ -1467,7 +1627,7 @@ def view_assignments():
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
         create_assignment_resources_table(cursor)
@@ -1647,14 +1807,12 @@ def view_assignments():
                     color: #6846a5;
                 }
 
-                form {
-                    display: inline;
-                }
+                form { display: inline; }
 
                 @media(max-width:600px) {
-                    body {padding: 15px}
-                    .header {align-items: flex-start}
-                    .btn {font-size: 12px}
+                    body { padding: 15px; }
+                    .header { align-items: flex-start; }
+                    .btn { font-size: 12px; }
                 }
             </style>
         </head>
@@ -1665,7 +1823,9 @@ def view_assignments():
             <div class="header">
                 <div>
                     <h1>Assignment Management</h1>
-                    <p class="subtitle">Create, view and manage course assignments.</p>
+                    <p class="subtitle">
+                        Create, view and manage course assignments.
+                    </p>
                 </div>
 
                 <div class="top-actions">
@@ -1734,7 +1894,9 @@ def view_assignments():
                         {% endfor %}
                     </div>
                 {% else %}
-                    <p class="description">No PDF uploaded for this assignment.</p>
+                    <p class="description">
+                        No PDF uploaded for this assignment.
+                    </p>
                 {% endif %}
 
             </div>
@@ -1767,7 +1929,7 @@ def view_assignments():
 
 
 # ==========================================
-# EDIT ASSIGNMENT DETAILS
+# EDIT ASSIGNMENT
 # ==========================================
 
 @app.route("/edit-assignment/<int:assignment_id>", methods=["GET", "POST"])
@@ -1776,7 +1938,7 @@ def edit_assignment(assignment_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
         create_assignment_resources_table(cursor)
@@ -1808,11 +1970,7 @@ def edit_assignment(assignment_id):
             if duration not in DURATIONS or course_format not in FORMATS:
                 return "Invalid duration or learning format."
 
-            if (
-                not day_number.isdigit()
-                or int(day_number) < 1
-                or int(day_number) > DURATION_DAYS[duration]
-            ):
+            if not validate_assignment_day(duration, day_number):
                 return "Please enter a valid day number."
 
             cursor.execute("""
@@ -1845,12 +2003,39 @@ def edit_assignment(assignment_id):
         <head>
             <title>Edit Assignment</title>
             <style>
-                body {font-family:Arial;background:#f4f5fb;padding:30px}
-                .container {background:white;padding:25px;max-width:700px;margin:auto;border-radius:12px}
-                label {display:block;margin-top:15px;font-weight:bold}
-                input,select,textarea {width:100%;padding:12px;margin-top:7px;box-sizing:border-box}
-                button {margin-top:20px;padding:12px 20px;background:#6846a5;color:white;border:0;border-radius:6px;cursor:pointer}
-                a {color:#6846a5}
+                body {
+                    font-family: Arial;
+                    background: #f4f5fb;
+                    padding: 30px;
+                }
+                .container {
+                    background: white;
+                    padding: 25px;
+                    max-width: 700px;
+                    margin: auto;
+                    border-radius: 12px;
+                }
+                label {
+                    display: block;
+                    margin-top: 15px;
+                    font-weight: bold;
+                }
+                input, select, textarea {
+                    width: 100%;
+                    padding: 12px;
+                    margin-top: 7px;
+                    box-sizing: border-box;
+                }
+                button {
+                    margin-top: 20px;
+                    padding: 12px 20px;
+                    background: #6846a5;
+                    color: white;
+                    border: 0;
+                    border-radius: 6px;
+                    cursor: pointer;
+                }
+                a { color: #6846a5; }
             </style>
         </head>
         <body>
@@ -1863,7 +2048,9 @@ def edit_assignment(assignment_id):
                 <select name="course_name" required>
                     {% for c in courses %}
                     <option value="{{ c.course_name }}"
-                        {% if c.course_name == assignment.course_name %}selected{% endif %}>
+                        {% if c.course_name == assignment.course_name %}
+                        selected
+                        {% endif %}>
                         {{ c.course_name }}
                     </option>
                     {% endfor %}
@@ -1873,7 +2060,9 @@ def edit_assignment(assignment_id):
                 <select name="duration" required>
                     {% for d in durations %}
                     <option value="{{ d }}"
-                        {% if d == assignment.duration %}selected{% endif %}>
+                        {% if d == assignment.duration %}
+                        selected
+                        {% endif %}>
                         {{ d }}
                     </option>
                     {% endfor %}
@@ -1883,7 +2072,9 @@ def edit_assignment(assignment_id):
                 <select name="course_format" required>
                     {% for f in formats %}
                     <option value="{{ f }}"
-                        {% if f == assignment.course_format %}selected{% endif %}>
+                        {% if f == assignment.course_format %}
+                        selected
+                        {% endif %}>
                         {{ f }}
                     </option>
                     {% endfor %}
@@ -1933,7 +2124,7 @@ def delete_assignment(assignment_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
         create_assignment_resources_table(cursor)
@@ -1952,6 +2143,31 @@ def delete_assignment(assignment_id):
             WHERE assignment_id = %s
         """, (assignment_id,))
         pdf_files = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT question_id
+            FROM assignment_questions
+            WHERE assignment_id = %s
+        """, (assignment_id,))
+        question_ids = [
+            row["question_id"] for row in cursor.fetchall()
+        ]
+
+        for question_id in question_ids:
+            cursor.execute("""
+                DELETE FROM question_options
+                WHERE question_id = %s
+            """, (question_id,))
+
+        cursor.execute("""
+            DELETE FROM assignment_questions
+            WHERE assignment_id = %s
+        """, (assignment_id,))
+
+        cursor.execute("""
+            DELETE FROM assignment_resources
+            WHERE assignment_id = %s
+        """, (assignment_id,))
 
         cursor.execute("""
             DELETE FROM assignments
@@ -1992,7 +2208,7 @@ def view_assignment_questions(assignment_id):
     cursor = None
 
     try:
-        conn = get_db_connection()
+        conn = get_db_connection_initialized()
         cursor = conn.cursor(dictionary=True)
 
         create_assignment_resources_table(cursor)
@@ -2036,12 +2252,29 @@ def view_assignment_questions(assignment_id):
         <head>
             <title>{{ assignment.title }}</title>
             <style>
-                body {font-family:Arial;margin:30px;background:#f4f4f9}
-                .container {max-width:850px;margin:auto}
-                .question {background:white;border:1px solid #ddd;padding:18px;margin:15px 0;border-radius:8px}
-                .option {padding:8px;margin:5px 0;background:#f6f3fb;border-radius:5px}
-                .correct {color:green;font-weight:bold}
-                a {color:#6846a5}
+                body {
+                    font-family: Arial;
+                    margin: 30px;
+                    background: #f4f4f9;
+                }
+                .container {
+                    max-width: 850px;
+                    margin: auto;
+                }
+                .question {
+                    background: white;
+                    border: 1px solid #ddd;
+                    padding: 18px;
+                    margin: 15px 0;
+                    border-radius: 8px;
+                }
+                .option {
+                    padding: 8px;
+                    margin: 5px 0;
+                    background: #f6f3fb;
+                    border-radius: 5px;
+                }
+                a { color: #6846a5; }
             </style>
         </head>
         <body>
@@ -2083,7 +2316,10 @@ def view_assignment_questions(assignment_id):
 
                 {% if q.audio_file %}
                 <audio controls>
-                    <source src="{{ url_for('static', filename='uploads/audio/' + q.audio_file) }}">
+                    <source src="{{ url_for(
+                        'static',
+                        filename='uploads/audio/' + q.audio_file
+                    ) }}">
                 </audio>
                 {% endif %}
 
@@ -2126,12 +2362,23 @@ def file_too_large(error):
 
 
 # ==========================================
-# RUN APPLICATION
+# HEALTH CHECK
+# ==========================================
+
+@app.route("/health")
+def health_check():
+    return "Arivu Nest LMS is running successfully!"
+
+
+# ==========================================
+# RUN APPLICATION - RENDER COMPATIBILITY
 # ==========================================
 
 if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+
     app.run(
-        host="127.0.0.1",
-        port=5000,
-        debug=True
+        host="0.0.0.0",
+        port=port,
+        debug=False
     )
