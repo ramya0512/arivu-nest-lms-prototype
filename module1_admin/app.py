@@ -1,3 +1,4 @@
+
 from flask import (
     Flask, render_template, render_template_string,
     request, redirect, url_for, send_from_directory
@@ -240,7 +241,9 @@ def get_module_choices(cursor):
             day_number,
             module_name
         FROM course_modules
-        ORDER BY course_name, duration, course_format, day_number
+        WHERE module_name IS NOT NULL
+          AND module_name != ''
+        ORDER BY module_name ASC
     """)
 
     return cursor.fetchall()
@@ -644,9 +647,8 @@ def manage_modules():
     finally:
         if cursor:
             cursor.close()
-
         if conn and conn.is_connected():
-            conn.close()     
+            conn.close()
 
 
 # ==========================================
@@ -699,6 +701,7 @@ def upload_module_pdf():
 
         modules = get_module_choices(cursor)
 
+     
         return render_template_string("""
         <!DOCTYPE html>
         <html>
@@ -741,6 +744,7 @@ def upload_module_pdf():
             <p class="message">{{ message }}</p>
 
             <form method="POST" enctype="multipart/form-data">
+
                 <label>Select Module</label>
 
                 <select name="module_id" required>
@@ -2383,5 +2387,5 @@ if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
         port=port,
-        debug=True
+        debug=False
     )
