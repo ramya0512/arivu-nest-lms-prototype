@@ -54,12 +54,11 @@ AUDIO_EXTENSIONS = {".mp3", ".wav", ".ogg", ".m4a"}
 
 def get_db_connection():
     return mysql.connector.connect(
-        host=os.environ["DB_HOST"],
-        port=int(os.environ.get("DB_PORT", "4000")),
-        user=os.environ["DB_USER"],
-        password=os.environ["DB_PASSWORD"],
-        database=os.environ.get("DB_NAME", "arivu_nest_lms"),
-        ssl_verify_cert=True
+        host="localhost",
+        port=3306,
+        user="root",
+        password="1205",
+        database="arivu_nest_lms"
     )
 
 
@@ -330,8 +329,11 @@ def delete_stored_file(folder, filename):
 # DASHBOARD
 # ==========================================
 
+
 @app.route("/")
 def dashboard():
+    print("DASHBOARD ROUTE STARTED")
+
     conn = None
     cursor = None
 
@@ -435,15 +437,16 @@ def dashboard():
             total_students=total_students
         )
 
-    except mysql.connector.Error as err:
-        return f"Database Error: {err}"
+    except Exception as err:
+        import traceback
+        traceback.print_exc()
+        return f"Dashboard Error: {err}", 500
 
     finally:
         if cursor:
             cursor.close()
         if conn and conn.is_connected():
             conn.close()
-
 
 # ==========================================
 # CREATE COURSE
