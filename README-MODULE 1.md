@@ -193,6 +193,7 @@ Open your browser and navigate to **`http://127.0.0.1:5000`**.
 - **Cloud Object Storage:** Optional S3/GCS adapter for production media hosting.
 
 ---
+module 1 demo video link  - https://drive.google.com/file/d/16fXrTFVqAoyghbj-i74OM3Bgm8OiHZVJ/view?usp=sharing
 
 <p align="center">
   Built with ❤️ for <strong>Arivu Nest LMS</strong>
