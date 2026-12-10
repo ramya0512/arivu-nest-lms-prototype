@@ -699,7 +699,7 @@ def upload_module_pdf():
         modules = get_module_choices(cursor)
 
      
-return render_template_string("""
+        return render_template_string("""
         <!DOCTYPE html>
         <html>
         <head>
