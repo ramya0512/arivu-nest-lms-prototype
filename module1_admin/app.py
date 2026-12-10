@@ -1,4 +1,3 @@
-
 from flask import (
     Flask, render_template, render_template_string,
     request, redirect, url_for, send_from_directory
@@ -18,7 +17,16 @@ app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
 
-MODULE_FOLDER = os.path.join(UPdef get_db_connection():LOAD_FOLDER, "modules")
+MODULE_FOLDER = os.path.join(UPLOAD_FOLDER, "modules")
+
+def get_db_connection():
+    return mysql.connector.connect(
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        user=os.getenv("DB_USER", "root"),
+        password=os.getenv("DB_PASSWORD", ""),
+        database=os.getenv("DB_NAME", "arivu_nest_lms")
+    )
 VIDEO_FOLDER = os.path.join(UPLOAD_FOLDER, "videos")
 AUDIO_FOLDER = os.path.join(UPLOAD_FOLDER, "audio")
 ASSIGNMENT_FOLDER = os.path.join(UPLOAD_FOLDER, "assignments")
