@@ -234,15 +234,11 @@ def get_module_choices(cursor):
     create_modules_table(cursor)
 
     cursor.execute("""
-        SELECT
-            module_id,
-            course_name,
-            duration,
-            course_format,
-            day_number,
-            module_name
+        SELECT module_id, module_name
         FROM course_modules
-        ORDER BY course_name, duration, course_format, day_number
+        WHERE module_name IS NOT NULL
+          AND module_name != ''
+        ORDER BY module_name ASC
     """)
 
     return cursor.fetchall()
