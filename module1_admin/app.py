@@ -617,7 +617,11 @@ def manage_modules():
         if cursor:
             cursor.close()
         if conn and conn.is_connected():
+<<<<<<< HEAD
             conn.close()
+=======
+        conn.close()
+>>>>>>> f3a8b27 (Updated app.py features)
 
 # ==========================================
 # UPLOAD MODULE PDF
