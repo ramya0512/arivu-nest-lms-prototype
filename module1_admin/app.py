@@ -234,7 +234,13 @@ def get_module_choices(cursor):
     create_modules_table(cursor)
 
     cursor.execute("""
-        SELECT module_id, module_name
+        SELECT
+            module_id,
+            course_name,
+            duration,
+            course_format,
+            day_number,
+            module_name
         FROM course_modules
         WHERE module_name IS NOT NULL
           AND module_name != ''
@@ -708,27 +714,25 @@ return render_template_string("""
                 .container {
                     background: white;
                     padding: 25px;
-                    max-width: 600px;
+                    max-width: 650px;
                     margin: auto;
-                    border-radius: 10px;
+                    border-radius: 12px;
                 }
                 input, select, button {
                     display: block;
-                    margin: 15px 0;
+                    margin: 12px 0;
                     padding: 12px;
                     width: 100%;
                     box-sizing: border-box;
                 }
                 button {
-                    background: #4CAF50;
+                    background: #6846a5;
                     color: white;
-                    border: none;
-                    border-radius: 5px;
+                    border: 0;
+                    border-radius: 6px;
                     cursor: pointer;
                 }
-                .message {
-                    color: green;
-                }
+                .message { color: green; }
             </style>
         </head>
         <body>
@@ -745,21 +749,24 @@ return render_template_string("""
 
                     {% for m in modules %}
                     <option value="{{ m['module_id'] }}">
+                        {{ m['course_name'] }} -
+                        {{ m['duration'] }} -
+                        {{ m['course_format'] }} -
+                        Day {{ m['day_number'] }} -
                         {{ m['module_name'] }}
                     </option>
                     {% endfor %}
                 </select>
 
                 <label>Select PDF</label>
-                <input type="file"
-                       name="pdf_file"
-                       accept=".pdf"
-                       required>
+                <input type="file" name="pdf_file"
+                       accept=".pdf,application/pdf" required>
 
                 <button type="submit">Upload PDF</button>
             </form>
 
-            <a href="{{ url_for('admin_dashboard') }}">Back to Dashboard</a>
+            <a href="/study-materials">View Study Materials</a><br><br>
+            <a href="/">Back to Dashboard</a>
         </div>
         </body>
         </html>
