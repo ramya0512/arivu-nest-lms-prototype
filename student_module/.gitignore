@@ -1,0 +1,7 @@
+.env
+venv/
+__pycache__/
+*.pyc
+
+student_module/uploads/assignments/*
+student_module/uploads/certificates/*

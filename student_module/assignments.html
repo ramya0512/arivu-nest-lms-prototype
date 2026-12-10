@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Student Assignments</title>
+</head>
+<body>
+
+    <h1>My Assignments</h1>
+
+    {% for assignment in assignments %}
+
+        <h2>{{ assignment.title }}</h2>
+
+        <p>{{ assignment.description }}</p>
+
+        <p>Day: {{ assignment.day_number }}</p>
+
+        <form method="POST"
+              action="{{ url_for('submit_assignment', assignment_id=assignment.assignment_id) }}"
+              enctype="multipart/form-data">
+
+            <label>Upload Your Assignment:</label>
+
+            <input type="file" name="assignment_file" required>
+
+            <button type="submit">Submit Assignment</button>
+
+        </form>
+
+        <hr>
+
+    {% endfor %}
+
+    <a href="{{ url_for('dashboard') }}">Back to Dashboard</a>
+
+</body>
+</html>
