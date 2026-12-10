@@ -1,0 +1,192 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Create Course - Arivu Nest</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f4f5fb;
+            margin: 0;
+            padding: 40px 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 30px auto;
+            background: white;
+            padding: 35px;
+            border-radius: 14px;
+            box-shadow: 0 4px 18px rgba(0,0,0,0.08);
+        }
+
+        h2 {
+            color: #25245c;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #777;
+            margin-bottom: 25px;
+            line-height: 1.5;
+        }
+
+        label {
+            display: block;
+            margin: 18px 0 8px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+            font-size: 15px;
+            outline: none;
+        }
+
+        input:focus, textarea:focus {
+            border-color: #4543a0;
+            box-shadow: 0 0 4px rgba(69,67,160,0.2);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 110px;
+        }
+
+        .info {
+            background: #f0effa;
+            padding: 18px;
+            margin-top: 22px;
+            border-radius: 8px;
+            color: #25245c;
+            line-height: 1.8;
+        }
+
+        .info p {
+            margin: 5px 0 12px;
+        }
+
+        button {
+            width: 100%;
+            margin-top: 25px;
+            padding: 14px;
+            background: #4543a0;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #25245c;
+        }
+
+        .back {
+            display: inline-block;
+            margin-top: 22px;
+            color: #4543a0;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .back:hover {
+            text-decoration: underline;
+        }
+
+        @media(max-width: 600px) {
+            .container {
+                padding: 22px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Create New Course</h2>
+
+    <p class="subtitle">
+        Add a new course to Arivu Nest LMS.
+        Students can access the course after it is created.
+    </p>
+
+    <form method="POST" action="/create-course">
+
+        <label for="course_name">Course Name</label>
+
+        <input
+            type="text"
+            id="course_name"
+            name="course_name"
+            placeholder="Example: Python Programming"
+            maxlength="100"
+            required
+        >
+
+        <label for="description">Course Description</label>
+
+        <textarea
+            id="description"
+            name="description"
+            placeholder="Enter course description"
+            maxlength="1000"
+        ></textarea>
+
+        <div class="info">
+
+            <strong>Available Course Durations</strong>
+
+            <p>
+                Daily<br>
+                Weekly<br>
+                7 Days<br>
+                1 Month<br>
+                3 Months<br>
+                4 Months
+            </p>
+
+            <strong>Available Learning Formats</strong>
+
+            <p>
+                Online<br>
+                Offline
+            </p>
+
+            <small>
+                Duration and format options are managed by the course system.
+            </small>
+
+        </div>
+
+        <button type="submit">
+            Create Course
+        </button>
+
+    </form>
+
+    <a href="/" class="back">
+        ← Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>
+
+

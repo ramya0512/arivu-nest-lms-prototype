@@ -1,0 +1,102 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Days and Modules</title>
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f4f9;
+            padding: 30px;
+        }
+        .container {
+            background: white;
+            padding: 25px;
+            max-width: 650px;
+            margin: auto;
+            border-radius: 12px;
+        }
+        h2 { color: #563b91; }
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+        input, select, textarea {
+            width: 100%;
+            padding: 11px;
+            margin-top: 7px;
+            box-sizing: border-box;
+        }
+        button {
+            margin-top: 20px;
+            padding: 12px 25px;
+            background: #6846a5;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Create Days / Modules</h2>
+
+    {% if message %}
+        <p class="success">{{ message }}</p>
+    {% endif %}
+
+    <form method="POST" action="/manage-modules">
+
+        <label>Select Course</label>
+        <select name="course_name" required>
+            <option value="">Choose Course</option>
+            {% for course in courses %}
+            <option value="{{ course.course_name }}">
+                {{ course.course_name }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <label>Select Duration</label>
+        <select name="duration" required>
+            <option value="">Choose Duration</option>
+            <option>Daily</option>
+            <option>Weekly</option>
+            <option>7 Days</option>
+            <option>1 Month</option>
+            <option>3 Months</option>
+            <option>4 Months</option>
+        </select>
+
+        <label>Learning Mode</label>
+        <select name="course_format" required>
+            <option value="">Choose Mode</option>
+            <option>Online</option>
+            <option>Offline</option>
+        </select>
+
+        <label>Day Number</label>
+        <input type="number" name="day_number"
+               min="1" placeholder="Example: 1" required>
+
+        <label>Module Name</label>
+        <input type="text" name="module_name"
+               placeholder="Example: Introduction to Python" required>
+
+        <label>Module Description</label>
+        <textarea name="description"
+                  placeholder="Enter module details"></textarea>
+
+        <button type="submit">Save Module</button>
+
+    </form>
+
+    <p><a href="/">Back to Dashboard</a></p>
+</div>
+
+</body>
+</html>
