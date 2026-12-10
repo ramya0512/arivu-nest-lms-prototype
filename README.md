@@ -1,103 +1,211 @@
-Arivu Nest LMS – Student & Certificate Module
+# 🎓 Arivu Nest LMS – Learning Management System
 
-📌 Project Description
+## 📌 Project Overview
 
-The Student & Certificate Module is a part of the Arivu Nest Learning Management System (LMS).
+**Arivu Nest LMS** is a web-based Learning Management System developed using Python Flask and MySQL.
 
-This module helps students register, log in, access courses, view daily lessons, track their learning progress, and submit assignments online.
+The main objective of this project is to provide an online platform where students can access courses, learn daily lessons, submit assignments, attend final examinations, view their results, and receive certificates after successfully completing a course.
 
-🛠️ Technologies Used
+The system also provides administrative features to manage courses, learning modules, assignments, and student activities.
 
-- Python
-- Flask
-- MySQL
-- HTML
-- CSS
-- JavaScript
-- Werkzeug
-- Python-dotenv
+## 🎯 Project Objectives
 
-✨ Features Implemented
+- Provide an organized online learning platform.
+- Manage courses and daily learning modules.
+- Track student learning progress.
+- Allow students to submit assignments online.
+- Conduct final examinations with automatic grading.
+- Generate PDF certificates for students who pass their examinations.
 
-1. Student Registration
+## 🛠️ Technologies Used
 
-- Students can create a new account.
-- Passwords are stored securely using password hashing.
+| Technology | Purpose |
+|---|---|
+| Python | Backend programming |
+| Flask | Web application framework |
+| MySQL | Database management |
+| HTML | Web page structure |
+| CSS | Web page styling |
+| JavaScript | Frontend interactions |
+| Flask-Login | Login management support |
+| Werkzeug | Password hashing |
+| ReportLab | PDF certificate generation |
+| Git & GitHub | Version control |
 
-2. Student Login
+## ✨ Main Modules
 
-- Registered students can log in.
-- Session-based authentication is used.
+### 1. Admin Course Builder Module
 
-3. Student Dashboard
+- Course management
+- Course details management
+- Learning module creation
+- Daily lesson organization
 
-- Students can access their dashboard.
-- Available courses are displayed.
+### 2. Student & Certificate Module
 
-4. Daily Lessons
+**Student Authentication**
+- Student registration
+- Student login and logout
+- Secure password hashing
 
-- Students can view course modules.
-- Lessons are organized by day.
-- Students can mark completed modules.
+**Daily Learning**
+- View available courses
+- Access daily lessons
+- Sequential module unlocking
+- Track completed modules
 
-5. Assignment Submission
+**Assignment Management**
+- View course assignments
+- Upload assignment files
+- Submit assignments
+- Admin marks and feedback
 
-- Students can view available assignments.
-- Assignment details are displayed.
-- Students can upload assignment files.
-- Submitted assignments are stored in the database.
+**Final Examination**
+- Create final examinations
+- Add multiple-choice questions
+- Add answer options
+- Automatic answer evaluation
+- Calculate obtained marks
+- Display Pass/Fail results
 
-🗄️ Database
+**Certificate Generation**
+- Generate PDF certificates
+- Generate unique certificate numbers
+- Store certificate details in MySQL
+- Allow eligible students to download certificates
 
-Database Name: "arivu_nest_lms"
+## 🗄️ Database
 
-MySQL is used to store:
+The project uses MySQL as its database.
 
-- Student details
-- Course details
-- Course modules
-- Assignment details
-- Student progress
-- Assignment submissions
+Main database tables include:
 
-⚙️ Installation and Setup
+- courses
+- students
+- course_modules
+- module_resources
+- video_resources
+- assignments
+- assignment_questions
+- question_options
+- assignment_resources
+- student_module_progress
+- student_assignment_submissions
+- final_exams
+- final_exam_questions
+- final_exam_options
+- student_exam_results
+- student_certificates
 
-Step 1: Install Dependencies
+## 📂 Project Structure
 
+```text
+arivu-nest-lms-prototype/
+│
+├── student_module/
+│   ├── app.py
+│   ├── db.py
+│   │
+│   ├── routes/
+│   ├── templates/
+│   ├── static/
+│   │   ├── css/
+│   │   └── js/
+│   │
+│   ├── database/
+│   │
+│   └── uploads/
+│       ├── assignments/
+│       └── certificates/
+│
+├── .gitignore
+└── README.md
+```
+
+## ⚙️ Installation and Setup
+
+### Step 1: Clone the Repository
+
+```bash
+git clone <repository-url>
+```
+
+### Step 2: Navigate to the Project Folder
+
+```bash
+cd arivu-nest-lms-prototype
+```
+
+### Step 3: Create a Virtual Environment
+
+```bash
+python -m venv venv
+```
+
+Activate the environment:
+
+**Windows:**
+```bash
+venv\Scripts\activate
+```
+
+### Step 4: Install Required Packages
+
+```bash
 pip install flask mysql-connector-python flask-login werkzeug reportlab python-dotenv
+```
 
-Step 2: Configure Environment Variables
+### Step 5: Configure MySQL
 
-Create a ".env" file in the project root directory.
+- Install and open MySQL Workbench.
+- Create a database named `arivu_nest_lms`.
+- Execute the project's database table creation SQL scripts.
 
+### Step 6: Configure Environment Variables
+
+Create a `.env` file in the project root directory.
+
+```env
 MYSQL_PASSWORD=your_mysql_password
+```
 
-Replace the placeholder with your local MySQL password.
+Do not upload your `.env` file or database password to GitHub.
 
-Step 3: Configure MySQL
+### Step 7: Run the Application
 
-- Open MySQL Workbench.
-- Create the database "arivu_nest_lms".
-- Execute the required table creation queries.
-
-Step 4: Run the Application
-
-Navigate to the project directory and execute:
-
+```bash
 python student_module/app.py
+```
 
-Open your browser and visit:
+Open the local Flask application in your browser using the address displayed in the terminal.
 
-http://127.0.0.1:5000/
+## 🔐 Security Features
 
-👩‍💻 Project Contribution
+- Password hashing using Werkzeug.
+- Session-based student authentication.
+- Role-based admin access.
+- Environment variables for database credentials.
 
-Module: Student & Certificate Module
-Project: Arivu Nest LMS
-Role: Student Module Developer
+## 🚀 Future Enhancements
 
-📌 Project Status
+- Improved user interface.
+- Video-based learning integration.
+- Advanced student progress reports.
+- Certificate verification.
+- Enhanced admin dashboard.
+- Complete integration of all project modules.
 
-The student registration, login, dashboard, course module viewing, lesson completion, and assignment submission features have been implemented and tested locally.
+## 👩‍💻 Project Development
 
-Additional features such as final examination, automatic grading, and PDF certificate generation are planned for further development.
+**Project Name:** Arivu Nest LMS  
+**Project Type:** Learning Management System  
+**Backend:** Python Flask  
+**Database:** MySQL  
+**Version Control:** GitHub
+
+## 📌 Conclusion
+
+Arivu Nest LMS aims to make online learning more organized and accessible by combining course management, student learning, assignment evaluation, examinations, and certificate generation in a single platform.
+```
+
+
