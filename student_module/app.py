@@ -1,6 +1,6 @@
 from flask import Flask, request, redirect, session, render_template_string, url_for, flash
 from werkzeug.security import generate_password_hash, check_password_hash
-from db import get_db_connection
+from .db import get_db_connection
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import A4
 from flask import send_file
