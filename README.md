@@ -36,14 +36,17 @@ Project Structure
 arivu-nest-lms-prototype/
 │
 ├── student_module/
+│   ├── __init__.py
 │   ├── app.py
 │   ├── db.py
-│   ├── __init__.py
 │   ├── requirements.txt
+│   ├── .gitignore
 │   └── uploads/
+│       └── certificates/
 │
-├── README.md
-└── .gitignore
+├── isrgrootx1.pem
+├── .gitignore
+└── README.md
 
 Installation and Setup
 
