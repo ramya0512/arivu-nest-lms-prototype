@@ -213,8 +213,7 @@ def dashboard():
 
     if "student_id" not in session:
         return redirect(url_for("login"))
-    if session.get("role") != "admin":
-        return "Access Denied! Admin Only.",403
+    
     connection = None
     cursor = None
 
@@ -555,9 +554,6 @@ def admin_assignments():
 
     if "student_id" not in session:
         return redirect(url_for("login"))
-
-    if session.get("role") != "admin":
-        return "Access Denied!", 403
 
     connection = get_db_connection()
     cursor = connection.cursor(dictionary=True)
