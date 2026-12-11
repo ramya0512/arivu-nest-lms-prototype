@@ -610,8 +610,6 @@ def grade_assignment(submission_id):
     if "student_id" not in session:
         return redirect(url_for("login"))
 
-    if session.get("role") != "admin":
-        return "Access Denied! Admin Only.", 403
 
     marks = request.form.get("marks")
     feedback = request.form.get("feedback")
