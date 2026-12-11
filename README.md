@@ -32,21 +32,20 @@ Technologies Used
 - Render
 
 Project Structure
-
 arivu-nest-lms-prototype/
-│
-├── student_module/
-│   ├── __init__.py
-│   ├── app.py
-│   ├── db.py
-│   ├── requirements.txt
-│   ├── .gitignore
-│   └── uploads/
-│       └── certificates/
-│
-├── isrgrootx1.pem
-├── .gitignore
-└── README.md
+
+student_module/
+    __init__.py
+    app.py
+    db.py
+    requirements.txt
+    .gitignore
+    uploads/
+        certificates/
+
+isrgrootx1.pem
+.gitignore
+README.md
 
 Installation and Setup
 
