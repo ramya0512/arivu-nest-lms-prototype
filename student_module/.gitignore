@@ -3,5 +3,8 @@ venv/
 __pycache__/
 *.pyc
 
-student_module/uploads/assignments/*
-student_module/uploads/certificates/*
+uploads/assignment/
+uploads/certificates/
+
+/arivu_nest_lms.sql
+/arivu_nest_lms_new.sql
