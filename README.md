@@ -31,23 +31,14 @@ Technologies Used
 - Gunicorn
 - Render
 
-Project Structure
-Project Structure
-
-arivu-nest-lms-prototype
-  |-- student_module
-  |     |-- __init__.py
-  |     |-- app.py
-  |     |-- db.py
-  |     |-- requirements.txt
-  |     |-- .gitignore
-  |     |-- uploads
-  |           |-- certificates
-  |
-  |-- isrgrootx1.pem
-  |-- .gitignore
-  |-- README.md
-
+Project Files:
+student_module/app.py
+student_module/db.py
+student_module/requirements.txt
+student_module/init.py
+student_module/uploads/certificates/
+isrgrootx1.pem
+README.md
 Installation and Setup
 
 1. Clone the Repository
